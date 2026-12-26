@@ -1,0 +1,6 @@
+{
+  "name": "Aanya & Aarav — Royal Wedding Invitation",
+  "description": "An editorial luxury wedding website and digital invitation celebrating the union of Aanya Sengupta and Aarav Chowdhury.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'santubarua77603@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn()
+            && request.auth.token.email_verified == true
+            && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidEventsList(events) {
+      return events is list
+        && events.size() <= 4
+        && events.hasOnly(['engagement', 'gaye-holud', 'ceremony', 'reception'])
+        && (events.size() == 0 || events[0] is string);
+    }
+
+    function isValidRsvp(data) {
+      return data.keys().hasAll([
+          'guestName',
+          'contact',
+          'guestsCount',
+          'attendance',
+          'events',
+          'message',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'guestName',
+          'contact',
+          'guestsCount',
+          'attendance',
+          'events',
+          'message',
+          'createdAt'
+        ])
+        && data.guestName is string
+        && data.guestName.size() >= 2
+        && data.guestName.size() <= 120
+        && data.contact is string
+        && data.contact.size() >= 5
+        && data.contact.size() <= 120
+        && data.attendance is string
+        && (data.attendance == 'accept' || data.attendance == 'decline')
+        && data.guestsCount is int
+        && (
+          (data.attendance == 'accept' && data.guestsCount >= 1 && data.guestsCount <= 10)
+          || (data.attendance == 'decline' && data.guestsCount == 0)
+        )
+        && isValidEventsList(data.events)
+        && data.message is string
+        && data.message.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // Read-only startup connectivity sentinel document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin directory: users may only check their own record; no client writes
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Wedding RSVPs: guests may submit valid RSVPs publicly;
+    // PII reads, lists, updates, and deletes are strictly restricted to verified host admins.
+    match /rsvps/{rsvpId} {
+      allow get: if isSignedIn() && isValidId(rsvpId) && isAdmin();
+      allow list: if isSignedIn() && existing().guestName is string && isAdmin();
+      allow create: if isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'guestName',
+          'contact',
+          'guestsCount',
+          'attendance',
+          'events',
+          'message'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(rsvpId) && isAdmin();
+    }
+  }
+}

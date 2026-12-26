@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "Rsvp": {
+      "title": "Rsvp",
+      "description": "A wedding guest RSVP response including attendance status, party size, contact info, and optional blessing or message.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "description": "Full name of the responding guest or family.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contact": {
+          "type": "string",
+          "description": "Guest email address or phone number for event coordination.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "guestsCount": {
+          "type": "integer",
+          "description": "Number of attendees in the guest's party (0 when declining, 1 to 10 when accepting)."
+        },
+        "attendance": {
+          "type": "string",
+          "description": "Whether the guest is accepting or declining the wedding invitation.",
+          "enum": ["accept", "decline"]
+        },
+        "events": {
+          "type": "array",
+          "description": "Optional list of wedding event identifiers the guest plans to attend."
+        },
+        "message": {
+          "type": "string",
+          "description": "Personal note, blessing, or dietary preference from the guest.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the RSVP was submitted."
+        }
+      },
+      "required": ["guestName", "contact", "guestsCount", "attendance", "events", "message", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized wedding host or coordinator allowed to review guest RSVPs.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/Rsvp" },
+      "description": "Wedding guest RSVP submissions. Publicly creatable with strict schema validation; private reads/lists/updates/deletes restricted to verified wedding host admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Admin directory used to grant host access to private RSVP guest lists."
+    },
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Read-only startup connectivity sentinel document for Firestore offline detection."
+    }
+  }
+}
